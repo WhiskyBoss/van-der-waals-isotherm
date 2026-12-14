@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>凡得瓦等溫線與等面積法則 van der Waals Isotherms</title>
+<style>
+:root{--bg:#0d1220;--card:#161e33;--card2:#1c2742;--ink:#eef2ff;--mut:#9fb0d0;--acc:#ffb454;--acc2:#4cc9f0;--acc3:#f72585;--line:#2b3a5f;--good:#7bf1a8}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans TC",sans-serif;background:radial-gradient(1000px 500px at 80% -10%,#26386b 0,transparent 60%),var(--bg);color:var(--ink);line-height:1.55}
+header{padding:28px 18px 8px;max-width:1180px;margin:auto}h1{margin:0;font-size:clamp(1.5rem,4.5vw,2.5rem);letter-spacing:.02em}
+.sub{color:var(--mut);max-width:78ch}.wrap{max-width:1180px;margin:auto;padding:14px 18px 30px;display:grid;grid-template-columns:320px 1fr;gap:16px}
+@media(max-width:820px){.wrap{grid-template-columns:1fr}}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.card h2{margin:.1em 0 .6em;font-size:1.05rem}label{display:block;margin:14px 0 4px;color:var(--mut);font-size:.9rem}
+input[type=range]{width:100%;accent-color:var(--acc)}select{width:100%;padding:9px;border-radius:10px;background:#0f1730;color:var(--ink);border:1px solid var(--line)}
+.val{color:var(--acc);font-weight:700;font-variant-numeric:tabular-nums}.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+button{background:#24335c;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer;font-size:.92rem}
+button:hover,button.on{background:var(--acc);color:#231400;border-color:var(--acc);font-weight:700}
+canvas{width:100%;height:auto;display:block;background:#0a0f1e;border:1px solid var(--line);border-radius:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:12px}
+.stat{background:#0f1730;border:1px solid var(--line);border-radius:12px;padding:10px}.stat b{display:block;font-size:1.15rem;color:var(--acc2);font-variant-numeric:tabular-nums}
+.stat span{color:var(--mut);font-size:.82rem}.note{color:var(--mut);font-size:.9rem}.eq{background:#0f1730;border-left:4px solid var(--acc);padding:10px 12px;border-radius:8px;font-family:Georgia,serif;overflow-x:auto;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:.92rem;font-variant-numeric:tabular-nums}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}th{color:var(--mut)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;color:var(--mut);font-size:.88rem;margin-top:8px}.sw{display:inline-block;width:22px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+footer{max-width:1180px;margin:auto;padding:0 18px 34px;color:var(--mut);font-size:.86rem}
+</style>
+</head>
+<body>
+<header>
+<h1>🌡️ 凡得瓦等溫線與等面積法則</h1>
+<p class="sub">van der Waals Isotherms — 用約化變數探索次臨界等溫線的「S 形」迴圈、旋節線（spinodal），並以 Maxwell 等面積法則<b>數值求解</b>氣液共存壓力。所有氣體在約化座標下塌縮到同一條普適曲線：這就是對應狀態定律（law of corresponding states）。</p>
+</header>
+<div class="wrap">
+<section class="card" aria-label="控制面板">
+<h2>🎛️ 控制</h2>
+<label for="gas">氣體（臨界常數預設）</label>
+<select id="gas"></select>
+<label for="tr">約化溫度 T<sub>r</sub> = T/T<sub>c</sub>：<span class="val" id="trVal"></span></label>
+<input id="tr" type="range" min="0.55" max="1.60" step="0.005" value="0.90">
+<label for="vr">探針約化體積 V<sub>r</sub> = V/V<sub>c</sub>：<span class="val" id="vrVal"></span></label>
+<input id="vr" type="range" min="0.40" max="4.00" step="0.01" value="1.60">
+<div class="btns" id="presets">
+<button data-tr="0.75">T<sub>r</sub>=0.75 深次臨界</button>
+<button data-tr="0.90">0.90 共存</button>
+<button data-tr="0.99">0.99 近臨界</button>
+<button data-tr="1.00">1.00 臨界點</button>
+<button data-tr="1.30">1.30 超臨界</button>
+</div>
+<label><input type="checkbox" id="showFamily" checked> 顯示等溫線族</label>
+<label><input type="checkbox" id="showSpinodal" checked> 顯示旋節線（spinodal）</label>
+<label><input type="checkbox" id="showMaxwell" checked> 顯示 Maxwell 共存線與等面積</label>
+<div class="eq">(P + a/V²)(V − b) = RT<br>P<sub>r</sub> = 8T<sub>r</sub>/(3V<sub>r</sub>−1) − 3/V<sub>r</sub>²</div>
+<p class="note">臨界點：V<sub>c</sub>=3b、T<sub>c</sub>=8a/(27Rb)、P<sub>c</sub>=a/(27b²)，故 Z<sub>c</sub>=P<sub>c</sub>V<sub>c</sub>/(RT<sub>c</sub>)=3/8=0.375（真實氣體約 0.23–0.31，凡得瓦模型為近似）。</p>
+</section>
+<main>
+<section class="card">
+<h2>📈 約化等溫線 P<sub>r</sub>–V<sub>r</sub> 圖</h2>
+<canvas id="plot" width="860" height="560" aria-label="凡得瓦等溫線圖"></canvas>
+<div class="legend">
+<span><i class="sw" style="background:#ffb454"></i>目前等溫線</span>
+<span><i class="sw" style="background:#4cc9f0"></i>等溫線族</span>
+<span><i class="sw" style="background:#f72585"></i>旋節線</span>
+<span><i class="sw" style="background:#7bf1a8"></i>Maxwell 共存線</span>
+<span>● 臨界點 (1,1)　◆ 探針</span>
+</div>
+<div class="grid" id="stats"></div>
+</section>
+<section class="card" style="margin-top:16px">
+<h2>🧮 Maxwell 等面積法則（數值解）</h2>
+<p class="note">共存時液、氣兩相壓力相等且化學勢相等，等價於水平線 P<sub>sat</sub> 與等溫線圍出的上下兩塊面積相等：∫<sub>V<sub>l</sub></sub><sup>V<sub>g</sub></sup> P dV = P<sub>sat</sub>(V<sub>g</sub>−V<sub>l</sub>)。本站以二分法掃描 V<sub>l</sub>、解析積分求殘差根（教學模型，數值近似）。旋節點之間 (∂P/∂V)<sub>T</sub> &gt; 0，為力學不穩定區（均勻相會自發相分離）；共存線與旋節線之間為亞穩區（過熱液體／過飽和蒸氣）。</p>
+<div id="coex"></div>
+</section>
+<section class="card" style="margin-top:16px">
+<h2>⚗️ 對應狀態：真實單位換算</h2>
+<div id="realUnits"></div>
+<p class="note">a、b 由所選氣體的 T<sub>c</sub>、P<sub>c</sub> 反推：b=RT<sub>c</sub>/(8P<sub>c</sub>)、a=27R²T<sub>c</sub>²/(64P<sub>c</sub>)。不同氣體在相同 (T<sub>r</sub>,V<sub>r</sub>) 給出相同 P<sub>r</sub> 與壓縮因子 Z=⅜·P<sub>r</sub>V<sub>r</sub>/T<sub>r</sub>——這正是對應狀態定律的內容（近似成立，極性／量子氣體偏差較大）。</p>
+</section>
+</main>
+</div>
+<footer>
+<p>免責聲明：本頁為非營利教育用途之教學模型／近似示意。凡得瓦方程式為平均場近似，臨界指數、共存密度與飽和壓力與真實流體有系統性偏差，不可作為工程設計或實驗數據依據。臨界常數為教科書常見近似值。</p>
+</footer>
+<script>
+"use strict";
+var R_GAS = 0.08314472; /* L·bar/(mol·K) */
+var GASES = [
+ {id:"co2", name:"二氧化碳 CO₂", Tc:304.13, Pc:73.77},
+ {id:"h2o", name:"水 H₂O", Tc:647.10, Pc:220.64},
+ {id:"n2",  name:"氮氣 N₂", Tc:126.19, Pc:33.96},
+ {id:"o2",  name:"氧氣 O₂", Tc:154.58, Pc:50.43},
+ {id:"ch4", name:"甲烷 CH₄", Tc:190.56, Pc:45.99},
+ {id:"ar",  name:"氬氣 Ar", Tc:150.86, Pc:48.98},
+ {id:"he",  name:"氦氣 He", Tc:5.195, Pc:2.275}
+];
+function pressureReduced(Tr, Vr){ return 8*Tr/(3*Vr-1) - 3/(Vr*Vr); }
+function dPdV(Tr, Vr){ return -24*Tr/Math.pow(3*Vr-1,2) + 6/Math.pow(Vr,3); }
+function d2PdV2(Tr, Vr){ return 144*Tr/Math.pow(3*Vr-1,3) - 18/Math.pow(Vr,4); }
+/* analytic antiderivative of P_r(V_r) */
+function integralP(Tr, Vr){ return (8*Tr/3)*Math.log(3*Vr-1) + 3/Vr; }
+function compressibility(Tr, Vr){ return 0.375*pressureReduced(Tr,Vr)*Vr/Tr; }
+/* spinodal: dP/dV=0  <=>  Tr = (3Vr-1)^2/(4 Vr^3); solve both branches by bisection */
+function spinodalTr(Vr){ return Math.pow(3*Vr-1,2)/(4*Math.pow(Vr,3)); }
+function bisect(f, lo, hi, tol){
+  var flo=f(lo), fhi=f(hi);
+  if(flo===0) return lo; if(fhi===0) return hi;
+  if(flo*fhi>0) return null;
+  for(var i=0;i<200;i++){ var mid=0.5*(lo+hi), fm=f(mid);
+    if(Math.abs(fm)<(tol||1e-13)||hi-lo<1e-13) return mid;
+    if(flo*fm<0){ hi=mid; fhi=fm; } else { lo=mid; flo=fm; } }
+  return 0.5*(lo+hi);
+}
+function spinodalVolumes(Tr){
+  if(!(Tr<1)) return null;
+  var f=function(V){ return spinodalTr(V)-Tr; };
+  /* liquid branch: Vr in (1/3,1), spinodalTr rises 0->1 ; gas branch Vr>1 falls 1->0 */
+  var vl=bisect(f, 1/3+1e-9, 1);
+  var hi=2; while(spinodalTr(hi)>Tr && hi<1e7) hi*=2;
+  var vg=bisect(f, 1, hi);
+  if(vl===null||vg===null) return null;
+  return {Vl:vl, Vg:vg, Pl:pressureReduced(Tr,vl), Pg:pressureReduced(Tr,vg)};
+}
+/* volume root of P(V)=Ptarget on a bracket where P is monotone */
+function volumeAtPressure(Tr, Ptarget, lo, hi){
+  return bisect(function(V){ return pressureReduced(Tr,V)-Ptarget; }, lo, hi, 1e-13);
+}
+/* Maxwell construction: scan Vl, Psat=P(Vl), Vg = gas-branch root, residual of equal area */
+var _mxCache={};
+function maxwell(Tr){
+  if(!(Tr<1)) return null;
+  var key=Tr.toFixed(6); if(_mxCache[key]) return _mxCache[key];
+  var sp=spinodalVolumes(Tr); if(!sp) return null;
+  function residual(Vl){
+    var Ps=pressureReduced(Tr,Vl);
+    var hi=Math.max(sp.Vg*1.5, sp.Vg+1);
+    while(pressureReduced(Tr,hi)>Ps && hi<1e8) hi*=2;
+    var Vg=volumeAtPressure(Tr, Ps, sp.Vg, hi);
+    if(Vg===null) return null;
+    return {res:(integralP(Tr,Vg)-integralP(Tr,Vl)) - Ps*(Vg-Vl), Psat:Ps, Vg:Vg};
+  }
+  /* Vl from just above 1/3 (Psat huge, res<0?) to spinodal Vl; scan for sign change */
+  var N=400, prev=null, prevVl=null, root=null;
+  var lo=1/3+0.002, hi=sp.Vl-1e-6;
+  for(var i=0;i<=N;i++){
+    var Vl=lo+(hi-lo)*i/N, r=residual(Vl);
+    if(!r) continue;
+    if(prev && prev.res*r.res<0){
+      var a=prevVl, b=Vl, fa=prev.res;
+      for(var k=0;k<120;k++){ var m=0.5*(a+b), rm=residual(m); if(!rm) break;
+        if(Math.abs(rm.res)<1e-12){ a=b=m; break; }
+        if(fa*rm.res<0){ b=m; } else { a=m; fa=rm.res; } }
+      var Vf=0.5*(a+b), rf=residual(Vf);
+      root={Vl:Vf, Vg:rf.Vg, Psat:rf.Psat, residual:rf.res,
+            area:(integralP(Tr,rf.Vg)-integralP(Tr,Vf))};
+      break;
+    }
+    prev=r; prevVl=Vl;
+  }
+  if(root) _mxCache[key]=root;
+  return root;
+}
+function criticalConstants(a,b){ /* a: L^2 bar/mol^2, b: L/mol */
+  return {Vc:3*b, Tc:8*a/(27*R_GAS*b), Pc:a/(27*b*b), Zc:3/8};
+}
+function abFromCritical(Tc,Pc){
+  var b=R_GAS*Tc/(8*Pc), a=27*R_GAS*R_GAS*Tc*Tc/(64*Pc);
+  return {a:a, b:b, Vc:3*b};
+}
+function pressureReal(T,V,a,b){ return R_GAS*T/(V-b) - a/(V*V); }
+
+var state={Tr:0.90, Vr:1.60, gas:GASES[0], family:true, spinodal:true, maxwell:true};
+var $=function(id){return document.getElementById(id);};
+function fmt(x,d){ return (x===null||x===undefined||!isFinite(x))?"—":Number(x).toFixed(d===undefined?4:d); }
+
+function draw(){
+  var cv=$("plot"); if(!cv) return;
+  var ctx=null; try{ ctx=cv.getContext&&cv.getContext("2d"); }catch(e){ ctx=null; }
+  if(!ctx) return;
+  var W=cv.width,H=cv.height, L=64,Rr=18,T=18,B=52;
+  var xMin=0.34,xMax=4.2,yMin=-0.25,yMax=2.2;
+  var X=function(v){return L+(v-xMin)/(xMax-xMin)*(W-L-Rr);};
+  var Y=function(p){return H-B-(p-yMin)/(yMax-yMin)*(H-T-B);};
+  ctx.clearRect(0,0,W,H);
+  ctx.strokeStyle="#22315a";ctx.fillStyle="#9fb0d0";ctx.font="13px system-ui";ctx.lineWidth=1;
+  for(var gx=0.5;gx<=4.01;gx+=0.5){ctx.beginPath();ctx.moveTo(X(gx),T);ctx.lineTo(X(gx),H-B);ctx.stroke();ctx.fillText(gx.toFixed(1),X(gx)-8,H-B+20);}
+  for(var gy=0;gy<=2.01;gy+=0.5){ctx.beginPath();ctx.moveTo(L,Y(gy));ctx.lineTo(W-Rr,Y(gy));ctx.stroke();ctx.fillText(gy.toFixed(1),L-32,Y(gy)+4);}
+  ctx.fillText("V_r = V/V_c",W/2-30,H-10);
+  ctx.save();ctx.translate(16,H/2);ctx.rotate(-Math.PI/2);ctx.fillText("P_r = P/P_c",-34,0);ctx.restore();
+  function isotherm(Tr,color,width){
+    ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();var started=false;
+    for(var i=0;i<=700;i++){var v=0.345+(xMax-0.345)*i/700,p=pressureReduced(Tr,v);
+      if(p>yMax+0.6||p<yMin-0.6){started=false;continue;}
+      var px=X(v),py=Y(Math.max(yMin,Math.min(yMax,p)));
+      if(!started){ctx.moveTo(px,py);started=true;}else ctx.lineTo(px,py);}
+    ctx.stroke();
+  }
+  if(state.family){[0.70,0.80,0.90,1.00,1.10,1.30].forEach(function(t){
+    if(Math.abs(t-state.Tr)>1e-9) isotherm(t,"rgba(76,201,240,.45)",1.4);});}
+  var mx=(state.Tr<1)?maxwell(state.Tr):null;
+  if(state.maxwell&&mx){
+    /* shade equal areas between curve and Psat */
+    ctx.fillStyle="rgba(123,241,168,.18)";
+    ctx.beginPath();ctx.moveTo(X(mx.Vl),Y(mx.Psat));
+    for(var i=0;i<=300;i++){var v=mx.Vl+(mx.Vg-mx.Vl)*i/300;
+      ctx.lineTo(X(v),Y(Math.max(yMin,Math.min(yMax,pressureReduced(state.Tr,v)))));}
+    ctx.lineTo(X(mx.Vg),Y(mx.Psat));ctx.closePath();ctx.fill();
+    ctx.strokeStyle="#7bf1a8";ctx.lineWidth=2.5;ctx.setLineDash([]);
+    ctx.beginPath();ctx.moveTo(X(mx.Vl),Y(mx.Psat));ctx.lineTo(X(mx.Vg),Y(mx.Psat));ctx.stroke();
+    [mx.Vl,mx.Vg].forEach(function(v){ctx.fillStyle="#7bf1a8";ctx.beginPath();ctx.arc(X(v),Y(mx.Psat),5,0,7);ctx.fill();});
+  }
+  if(state.spinodal){
+    ctx.strokeStyle="#f72585";ctx.lineWidth=2;ctx.setLineDash([6,4]);ctx.beginPath();var st=false;
+    for(var j=0;j<=500;j++){var vv=0.345+(3.2-0.345)*j/500,tt=spinodalTr(vv);
+      if(tt>1){st=false;continue;} var pp=pressureReduced(tt,vv);
+      if(pp<yMin||pp>yMax){st=false;continue;}
+      if(!st){ctx.moveTo(X(vv),Y(pp));st=true;}else ctx.lineTo(X(vv),Y(pp));}
+    ctx.stroke();ctx.setLineDash([]);
+  }
+  isotherm(state.Tr,"#ffb454",3);
+  /* critical point + probe */
+  ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(X(1),Y(1),5,0,7);ctx.fill();
+  ctx.fillStyle="#eef2ff";ctx.fillText("臨界點",X(1)+9,Y(1)-8);
+  var pp2=pressureReduced(state.Tr,state.Vr);
+  if(pp2>=yMin&&pp2<=yMax){ctx.fillStyle="#ffb454";ctx.save();ctx.translate(X(state.Vr),Y(pp2));ctx.rotate(Math.PI/4);ctx.fillRect(-5,-5,10,10);ctx.restore();}
+}
+
+function render(){
+  $("trVal").textContent=fmt(state.Tr,3);
+  $("vrVal").textContent=fmt(state.Vr,2);
+  var Tr=state.Tr,Vr=state.Vr,Pr=pressureReduced(Tr,Vr);
+  var sp=spinodalVolumes(Tr), mx=(Tr<1)?maxwell(Tr):null;
+  var regime = Tr>=1 ? "超臨界流體（無氣液區別）"
+    : (mx&&Vr<mx.Vl)?"壓縮液體":(mx&&Vr>mx.Vg)?"蒸氣（氣相）"
+    :(sp&&Vr>sp.Vl&&Vr<sp.Vg)?"不穩定區（旋節內，必相分離）":"亞穩區／共存區（兩相共存）";
+  var stats=[
+    [fmt(Pr),"探針 P_r"],[""+fmt(compressibility(Tr,Vr),3),"壓縮因子 Z"],
+    [fmt(dPdV(Tr,Vr),3),"(∂P_r/∂V_r)_T"],[regime,"探針所在區域"]
+  ];
+  $("stats").innerHTML=stats.map(function(s){
+    return '<div class="stat"><b>'+s[0]+'</b><span>'+s[1]+'</span></div>';}).join("");
+  if(Tr<1&&mx&&sp){
+    $("coex").innerHTML="<table><tr><th>量（約化）</th><th>液相</th><th>氣相</th></tr>"+
+    "<tr><td>共存體積 V_r</td><td>"+fmt(mx.Vl)+"</td><td>"+fmt(mx.Vg)+"</td></tr>"+
+    "<tr><td>共存密度 1/V_r</td><td>"+fmt(1/mx.Vl)+"</td><td>"+fmt(1/mx.Vg)+"</td></tr>"+
+    "<tr><td>旋節體積 V_r</td><td>"+fmt(sp.Vl)+"</td><td>"+fmt(sp.Vg)+"</td></tr>"+
+    "<tr><td>旋節壓力 P_r</td><td>"+fmt(sp.Pl)+"</td><td>"+fmt(sp.Pg)+"</td></tr></table>"+
+    "<p class='note'>飽和壓力 P<sub>sat,r</sub> = <b class='val'>"+fmt(mx.Psat)+"</b>；等面積殘差 |∫P dV − P<sub>sat</sub>ΔV| = "+
+    Math.abs(mx.residual).toExponential(2)+"（數值求解精度，示意）。T<sub>r</sub>→1 時 V<sub>l</sub>,V<sub>g</sub>→1、P<sub>sat</sub>→1，共存曲線在臨界點終止。</p>";
+  }else{
+    $("coex").innerHTML="<p class='note'>T<sub>r</sub> ≥ 1：等溫線單調遞減，無迴圈、無旋節點、無氣液共存——只有單一超臨界流體相。把 T<sub>r</sub> 調到 1 以下即可看到 Maxwell 構造。</p>";
+  }
+  var ab=abFromCritical(state.gas.Tc,state.gas.Pc);
+  var T=Tr*state.gas.Tc, V=Vr*ab.Vc, P=Pr*state.gas.Pc;
+  $("realUnits").innerHTML="<table><tr><th>"+state.gas.name+"</th><th>值</th></tr>"+
+   "<tr><td>T_c / P_c / V_c</td><td>"+fmt(state.gas.Tc,2)+" K / "+fmt(state.gas.Pc,2)+" bar / "+fmt(ab.Vc,4)+" L·mol⁻¹</td></tr>"+
+   "<tr><td>a / b</td><td>"+fmt(ab.a,4)+" L²·bar·mol⁻² / "+fmt(ab.b,5)+" L·mol⁻¹</td></tr>"+
+   "<tr><td>探針 T / V / P</td><td>"+fmt(T,1)+" K / "+fmt(V,4)+" L·mol⁻¹ / "+fmt(P,2)+" bar</td></tr>"+
+   (mx?"<tr><td>飽和壓力（此 T）</td><td>"+fmt(mx.Psat*state.gas.Pc,2)+" bar</td></tr>":"")+
+   "</table>";
+  draw();
+}
+function init(){
+  var sel=$("gas");
+  GASES.forEach(function(g,i){var o=document.createElement("option");o.value=i;o.textContent=g.name+"（Tc="+g.Tc+" K）";sel.appendChild(o);});
+  sel.addEventListener("change",function(){state.gas=GASES[+sel.value];render();});
+  $("tr").addEventListener("input",function(e){state.Tr=+e.target.value;render();});
+  $("vr").addEventListener("input",function(e){state.Vr=+e.target.value;render();});
+  $("showFamily").addEventListener("change",function(e){state.family=e.target.checked;draw();});
+  $("showSpinodal").addEventListener("change",function(e){state.spinodal=e.target.checked;draw();});
+  $("showMaxwell").addEventListener("change",function(e){state.maxwell=e.target.checked;draw();});
+  Array.prototype.forEach.call(document.querySelectorAll("#presets button"),function(b){
+    b.addEventListener("click",function(){state.Tr=+b.getAttribute("data-tr");$("tr").value=state.Tr;render();});
+  });
+  render();
+}
+if(document.getElementById("gas")) init(); else document.addEventListener("DOMContentLoaded",init);
+window.__app={pressureReduced:pressureReduced,dPdV:dPdV,d2PdV2:d2PdV2,integralP:integralP,
+ compressibility:compressibility,spinodalTr:spinodalTr,spinodalVolumes:spinodalVolumes,
+ maxwell:maxwell,criticalConstants:criticalConstants,abFromCritical:abFromCritical,
+ pressureReal:pressureReal,GASES:GASES,state:state,render:render,R_GAS:R_GAS};
+</script>
+</body>
+</html>
